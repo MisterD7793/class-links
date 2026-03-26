@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Class Registration Links</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f5f6fa;
+      color: #2d3748;
+      margin: 0;
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 800px; margin: 0 auto; }
+    h1 { font-size: 1.6rem; font-weight: 600; margin: 0 0 0.25rem; }
+    .meta { font-size: 0.85rem; color: #718096; margin-bottom: 1.5rem; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    thead { background: #edf2f7; }
+    th {
+      text-align: left;
+      padding: 0.75rem 1rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #4a5568;
+    }
+    td {
+      padding: 0.75rem 1rem;
+      border-top: 1px solid #edf2f7;
+      font-size: 0.95rem;
+      vertical-align: middle;
+    }
+    td a { color: #3182ce; text-decoration: none; word-break: break-all; }
+    td a:hover { text-decoration: underline; }
+    .link-cell { display: flex; align-items: center; gap: 0.5rem; }
+    .copy-btn {
+      flex-shrink: 0;
+      background: #edf2f7;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      padding: 0.2rem 0.6rem;
+      font-size: 0.75rem;
+      cursor: pointer;
+      color: #4a5568;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+    .copy-btn:hover { background: #e2e8f0; }
+    .copy-btn.copied { background: #c6f6d5; border-color: #9ae6b4; color: #276749; }
+    .footer { margin-top: 1.5rem; display: flex; align-items: center; gap: 1rem; }
+    .refresh-btn {
+      background: #3182ce;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 0.5rem 1.1rem;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .refresh-btn:hover { background: #2b6cb0; }
+    .refresh-btn:disabled { background: #a0aec0; cursor: not-allowed; }
+    .refresh-note { font-size: 0.8rem; color: #a0aec0; }
+    .empty-state { text-align: center; padding: 2rem; color: #a0aec0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Class Registration Links</h1>
+    <div class="meta">Last updated: <span id="last-updated">—</span></div>
+    <table>
+      <thead>
+        <tr>
+          <th>Class Name</th>
+          <th>Registration Link</th>
+        </tr>
+      </thead>
+      <tbody id="class-table-body">
+        <tr><td colspan="2" class="empty-state">Loading…</td></tr>
+      </tbody>
+    </table>
+    <div class="footer">
+      <button class="refresh-btn" id="refresh-btn" onclick="triggerRefresh()">Refresh Data</button>
+      <span class="refresh-note" id="refresh-status">Triggers the data scraper workflow</span>
+    </div>
+  </div>
+  <script>
+    async function loadClasses() {
+      try {
+        const res = await fetch('data/classes.json?cache=' + Date.now());
+        const data = await res.json();
+        const lastUpdated = new Date(data.last_updated);
+        document.getElementById('last-updated').textContent =
+          lastUpdated.toLocaleString(undefined, {
+            year: 'numeric', month: 'short', day: 'numeric',
+            hour: '2-digit', minute: '2-digit'
+          });
+        const tbody = document.getElementById('class-table-body');
+        if (!data.classes || data.classes.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="2" class="empty-state">No classes found.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = data.classes.map((cls, i) => `
+          <tr>
+            <td>${escapeHtml(cls.name)}</td>
+            <td>
+              <div class="link-cell">
+                <a href="${escapeHtml(cls.url)}" target="_blank" rel="noopener">${escapeHtml(cls.url)}</a>
+                <button class="copy-btn" id="copy-${i}" onclick="copyLink('${escapeHtml(cls.url)}', ${i})">Copy</button>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        document.getElementById('class-table-body').innerHTML =
+          '<tr><td colspan="2" class="empty-state">Failed to load data.</td></tr>';
+        console.error(err);
+      }
+    }
+    function copyLink(url, index) {
+      navigator.clipboard.writeText(url).then(() => {
+        const btn = document.getElementById('copy-' + index);
+        btn.textContent = 'Copied!';
+        btn.classList.add('copied');
+        setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+      });
+    }
+    async function triggerRefresh() {
+      const btn = document.getElementById('refresh-btn');
+      const status = document.getElementById('refresh-status');
+      // Placeholder: fill in OWNER and TOKEN to activate
+      const OWNER = 'MisterD';
+      const REPO  = 'class-links';
+      const TOKEN = '';
+      if (!TOKEN) {
+        status.textContent = 'Refresh not yet connected — check back after the scraper is wired up.';
+        return;
+      }
+      btn.disabled = true;
+      status.textContent = 'Triggering workflow…';
+      try {
+        const res = await fetch(
+          `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/scrape.yml/dispatches`,
+          {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ref: 'main' }),
+          }
+        );
+        status.textContent = res.ok
+          ? 'Workflow triggered! Data will refresh in a minute.'
+          : `Error: ${res.status} ${res.statusText}`;
+      } catch (err) {
+        status.textContent = 'Failed to trigger workflow.';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    loadClasses();
+  </script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "last_updated": "2026-03-26T08:00:00Z",
+  "classes": [
+    {
+      "name": "Example Class 1",
+      "url": "https://example.com/register/1"
+    },
+    {
+      "name": "Example Class 2",
+      "url": "https://example.com/register/2"
+    }
+  ]
+}
